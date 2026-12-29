@@ -13,9 +13,9 @@ cp ../sedPatch-pve-qemu-kvm-anti-dection-intel.sh qemu/
 cd qemu
 chmod +x sedPatch-pve-qemu-kvm-anti-dection-intel.sh
 bash sedPatch-pve-qemu-kvm-anti-dection-intel.sh
-#patch -p1 < ../../qemu-acpi-pci-hardening-intel.patch || {
-#    exit 1
-#}
+patch -p1 < ../../qemu-acpi-pci-hardening-intel.patch || {
+    exit 1
+}
 cp ../../smbios.h include/hw/firmware/smbios.h
 cp ../../smbios.c hw/smbios/smbios.c
 # === 集成 RTL8125 2.5GbE 网卡模拟 ===
