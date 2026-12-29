@@ -27,6 +27,11 @@ cp ../../rtl8125.c hw/net/rtl8125.c
     sed -i 's|#include "hw/core/qdev-properties.h"|#include "hw/qdev-properties.h"|' hw/net/rtl8125.c
 [ ! -f include/hw/pci/pci_device.h ] && \
     sed -i 's|#include "hw/pci/pci_device.h"|#include "hw/pci/pci.h"|' hw/net/rtl8125.c
+# QEMU 10 起 include/sysemu/sysemu.h 更名为 include/system/system.h；
+# PVE 9.2 (QEMU 9.2) 仍使用旧路径，需做兼容替换
+if [ ! -f include/system/system.h ] && [ -f include/sysemu/sysemu.h ]; then
+    sed -i 's|#include "system/system.h"|#include "sysemu/sysemu.h"|' hw/net/rtl8125.c
+fi
 
 MESON_SS=$(grep -oE '(system_ss|softmmu_ss)' hw/net/meson.build | head -1)
 [ -z "$MESON_SS" ] && MESON_SS=system_ss
