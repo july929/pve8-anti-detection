@@ -9,14 +9,10 @@ apt install devscripts -y
 mk-build-deps --install
 make
 make clean
-cp ../ACPI-SMBIOS.patch qemu/
+cp ../sedPatch-pve-qemu-kvm-anti-dection-intel.sh qemu/
 cd qemu
-patch -p1 < ACPI-SMBIOS.patch
-cd ..
-cp ../sedPatch-pve8-anti-dection.sh qemu/
-cd qemu
-chmod +x sedPatch-pve8-anti-dection.sh
-bash sedPatch-pve8-anti-dection.sh
+chmod +x sedPatch-pve-qemu-kvm-anti-dection-intel.sh
+bash sedPatch-pve-qemu-kvm-anti-dection-intel.sh
 cp ../../smbios.h include/hw/firmware/smbios.h
 cp ../../smbios.c hw/smbios/smbios.c
 git diff > qemu-autoGenPatch.patch
