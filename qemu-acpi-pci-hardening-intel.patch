@@ -1,8 +1,8 @@
 diff --git a/hw/acpi/aml-build.c b/hw/acpi/aml-build.c
-index 50133e4b8..5921f071c 100644
+index a179d82..035c2b0 100644
 --- a/hw/acpi/aml-build.c
 +++ b/hw/acpi/aml-build.c
-@@ -2488,7 +2488,7 @@ void build_fadt(GArray *tbl, BIOSLinker *linker, const AcpiFadtData *f,
+@@ -2236,7 +2236,7 @@ void build_fadt(GArray *tbl, BIOSLinker *linker, const AcpiFadtData *f,
      /* ACPI1.0: INT_MODEL, ACPI2.0+: Reserved */
      build_append_int_noprefix(tbl, f->int_model /* Multiple APIC */, 1);
      /* Preferred_PM_Profile */
@@ -11,7 +11,7 @@ index 50133e4b8..5921f071c 100644
      build_append_int_noprefix(tbl, f->sci_int, 2); /* SCI_INT */
      build_append_int_noprefix(tbl, f->smi_cmd, 4); /* SMI_CMD */
      build_append_int_noprefix(tbl, f->acpi_enable_cmd, 1); /* ACPI_ENABLE */
-@@ -2587,7 +2587,7 @@ void build_fadt(GArray *tbl, BIOSLinker *linker, const AcpiFadtData *f,
+@@ -2335,7 +2335,7 @@ void build_fadt(GArray *tbl, BIOSLinker *linker, const AcpiFadtData *f,
      }
  
      /* Hypervisor Vendor Identity */
@@ -21,10 +21,10 @@ index 50133e4b8..5921f071c 100644
      /* TODO: extra fields need to be added to support revisions above rev6 */
      assert(f->rev == 6);
 diff --git a/hw/acpi/cpu.c b/hw/acpi/cpu.c
-index d63ca83c1..8f239b796 100644
+index 5cb60ca..2cda01b 100644
 --- a/hw/acpi/cpu.c
 +++ b/hw/acpi/cpu.c
-@@ -363,7 +363,7 @@ void build_cpus_aml(Aml *table, MachineState *machine, CPUHotplugFeatures opts,
+@@ -362,7 +362,7 @@ void build_cpus_aml(Aml *table, MachineState *machine, CPUHotplugFeatures opts,
          aml_append(cpu_ctrl_dev,
              aml_name_decl("_HID", aml_eisaid("PNP0A06")));
          aml_append(cpu_ctrl_dev,
@@ -33,7 +33,7 @@ index d63ca83c1..8f239b796 100644
          aml_append(cpu_ctrl_dev, aml_mutex(CPU_LOCK, 0));
  
          assert((rs == AML_SYSTEM_IO) || (rs == AML_SYSTEM_MEMORY));
-@@ -379,9 +379,21 @@ void build_cpus_aml(Aml *table, MachineState *machine, CPUHotplugFeatures opts,
+@@ -378,9 +378,21 @@ void build_cpus_aml(Aml *table, MachineState *machine, CPUHotplugFeatures opts,
  
          aml_append(cpu_ctrl_dev, aml_name_decl("_CRS", crs));
  
@@ -57,40 +57,105 @@ index d63ca83c1..8f239b796 100644
                                   ACPI_CPU_HOTPLUG_REG_LEN));
  
          field = aml_field("PRST", AML_BYTE_ACC, AML_NOLOCK,
-diff --git a/hw/acpi/pci.c b/hw/acpi/pci.c
-index 8c7ed1047..0d6a95d67 100644
---- a/hw/acpi/pci.c
-+++ b/hw/acpi/pci.c
-@@ -326,8 +326,8 @@ Aml *build_pci_host_bridge_osc_method(bool enable_native_pcie_hotplug)
-      * Allow SHPC (PCI bridges can have SHPC controller)
-      * Disable PCIe Native Hot-plug if ACPI PCI Hot-plug is enabled.
+diff --git a/hw/acpi/tpm.c b/hw/acpi/tpm.c
+index cdc0227..631da09 100644
+--- a/hw/acpi/tpm.c
++++ b/hw/acpi/tpm.c
+@@ -39,10 +39,10 @@ void tpm_build_ppi_acpi(TPMIf *tpm, Aml *dev)
+      * the PPI code and parameter (PPRQ, PPRM) to the firmware.
       */
--    aml_append(if_ctx, aml_and(a_ctrl,
--        aml_int(0x1E | (enable_native_pcie_hotplug ? 0x1 : 0x0)), a_ctrl));
-+    aml_append(if_ctx, aml_and(
-+        aml_int(0x1E | (enable_native_pcie_hotplug ? 0x1 : 0x0)), a_ctrl, a_ctrl));
- 
-     if_ctx2 = aml_if(aml_lnot(aml_equal(aml_arg(1), aml_int(1))));
-     /* Unknown revision */
-diff --git a/hw/acpi/pcihp.c b/hw/acpi/pcihp.c
-index 87162ff2c..d9ce3bbf8 100644
---- a/hw/acpi/pcihp.c
-+++ b/hw/acpi/pcihp.c
-@@ -687,10 +687,10 @@ void build_append_pcihp_resources(Aml *scope /* \\_SB.PCI0 */,
- {
-     Aml *dev, *crs;
- 
--    dev = aml_device("PHPR");
-+    dev = aml_device("RSRB");
-     aml_append(dev, aml_name_decl("_HID", aml_string("PNP0A06")));
      aml_append(dev,
--               aml_name_decl("_UID", aml_string("PCI Hotplug resources")));
-+               aml_name_decl("_UID", aml_string("Reserved resources B")));
-     /* device present, functioning, decoding, not shown in UI */
-     aml_append(dev, aml_name_decl("_STA", aml_int(0xB)));
-     crs = aml_resource_template();
-@@ -699,6 +699,86 @@ void build_append_pcihp_resources(Aml *scope /* \\_SB.PCI0 */,
-     aml_append(scope, dev);
+-               aml_operation_region("TPP2", AML_SYSTEM_MEMORY,
++               aml_operation_region("PPI2", AML_SYSTEM_MEMORY,
+                                     aml_int(TPM_PPI_ADDR_BASE + 0x100),
+                                     0x5A));
+-    field = aml_field("TPP2", AML_ANY_ACC, AML_NOLOCK, AML_PRESERVE);
++    field = aml_field("PPI2", AML_ANY_ACC, AML_NOLOCK, AML_PRESERVE);
+     aml_append(field, aml_named_field("PPIN", 8));
+     aml_append(field, aml_named_field("PPIP", 32));
+     aml_append(field, aml_named_field("PPRP", 32));
+@@ -55,11 +55,11 @@ void tpm_build_ppi_acpi(TPMIf *tpm, Aml *dev)
+ 
+     aml_append(dev,
+                aml_operation_region(
+-                   "TPP3", AML_SYSTEM_MEMORY,
++                   "PPI3", AML_SYSTEM_MEMORY,
+                    aml_int(TPM_PPI_ADDR_BASE +
+                            0x15a /* movv, docs/specs/tpm.rst */),
+                            0x1));
+-    field = aml_field("TPP3", AML_BYTE_ACC, AML_NOLOCK, AML_PRESERVE);
++    field = aml_field("PPI3", AML_BYTE_ACC, AML_NOLOCK, AML_PRESERVE);
+     aml_append(field, aml_named_field("MOVV", 8));
+     aml_append(dev, field);
+ 
+@@ -67,7 +67,7 @@ void tpm_build_ppi_acpi(TPMIf *tpm, Aml *dev)
+      * DerefOf in Windows is broken with SYSTEM_MEMORY.  Use a dynamic
+      * operation region inside of a method for getting FUNC[op].
+      */
+-    method = aml_method("TPFN", 1, AML_SERIALIZED);
++    method = aml_method("PPIF", 1, AML_SERIALIZED);
+     {
+         Aml *op = aml_arg(0);
+         ifctx = aml_if(aml_lgreater_equal(op, aml_int(0x100)));
+@@ -164,7 +164,7 @@ void tpm_build_ppi_acpi(TPMIf *tpm, Aml *dev)
+ 
+                 /* get opcode flags */
+                 aml_append(ifctx2,
+-                           aml_store(aml_call1("TPFN", op), op_flags));
++                           aml_store(aml_call1("PPIF", op), op_flags));
+ 
+                 /* if func[opcode] & TPM_PPI_FUNC_NOT_IMPLEMENTED */
+                 ifctx3 = aml_if(
+@@ -325,7 +325,7 @@ void tpm_build_ppi_acpi(TPMIf *tpm, Aml *dev)
+                                              op));
+ 
+                 /* get opcode flags */
+-                aml_append(ifctx2, aml_store(aml_call1("TPFN", op),
++                aml_append(ifctx2, aml_store(aml_call1("PPIF", op),
+                                              op_flags));
+                 /* if func[opcode] & TPM_PPI_FUNC_NOT_IMPLEMENTED */
+                 ifctx3 = aml_if(
+@@ -397,7 +397,7 @@ void tpm_build_ppi_acpi(TPMIf *tpm, Aml *dev)
+                                      op));
+ 
+                 /* get opcode flags */
+-                aml_append(ifctx2, aml_store(aml_call1("TPFN", op),
++                aml_append(ifctx2, aml_store(aml_call1("PPIF", op),
+                                              op_flags));
+                 /* return confirmation status code */
+                 aml_append(ifctx2,
+diff --git a/hw/audio/intel-hda.c b/hw/audio/intel-hda.c
+index b0b08ab..dd88631 100644
+--- a/hw/audio/intel-hda.c
++++ b/hw/audio/intel-hda.c
+@@ -1241,8 +1241,8 @@ static void intel_hda_class_init_ich6(ObjectClass *klass, void *data)
+     DeviceClass *dc = DEVICE_CLASS(klass);
+     PCIDeviceClass *k = PCI_DEVICE_CLASS(klass);
+ 
+-    k->device_id = 0x51c8;
+-    k->revision = 1;
++    k->device_id = 0x2668; /* Intel 82801FB/FBM HD Audio (ICH6) */
++    k->revision = 0;
+     set_bit(DEVICE_CATEGORY_SOUND, dc->categories);
+     dc->desc = "Intel HD Audio Controller (ich6)";
+ }
+@@ -1252,8 +1252,8 @@ static void intel_hda_class_init_ich9(ObjectClass *klass, void *data)
+     DeviceClass *dc = DEVICE_CLASS(klass);
+     PCIDeviceClass *k = PCI_DEVICE_CLASS(klass);
+ 
+-    k->device_id = 0x51c8;
+-    k->revision = 3;
++    k->device_id = 0x293e; /* Intel 82801IB/IR/IH HD Audio (ICH9) */
++    k->revision = 0;
+     set_bit(DEVICE_CATEGORY_SOUND, dc->categories);
+     dc->desc = "Intel HD Audio Controller (ich9)";
+ }
+diff --git a/hw/i386/acpi-build.c b/hw/i386/acpi-build.c
+index a252cd1..c6620ec 100644
+--- a/hw/i386/acpi-build.c
++++ b/hw/i386/acpi-build.c
+@@ -458,13 +458,95 @@ static Aml *aml_pci_static_endpoint_dsm(PCIDevice *pdev)
+     return method;
  }
  
 +/*
@@ -173,32 +238,7 @@ index 87162ff2c..d9ce3bbf8 100644
 +    }
 +}
 +
- bool build_append_notification_callback(Aml *parent_scope, const PCIBus *bus)
- {
-     Aml *method;
-@@ -708,7 +788,9 @@ bool build_append_notification_callback(Aml *parent_scope, const PCIBus *bus)
-     GQueue *pcnt_bus_list = g_queue_new();
- 
-     QLIST_FOREACH(sec, &bus->child, sibling) {
--        Aml *br_scope = aml_scope("S%.02X", sec->parent_dev->devfn);
-+        char mimic_nm[5];
-+        get_mimic_pci_name(mimic_nm, sec->parent_dev->devfn);
-+        Aml *br_scope = aml_scope("%s", mimic_nm);
-         if (pci_bus_is_root(sec)) {
-             continue;
-         }
-@@ -747,7 +829,9 @@ bool build_append_notification_callback(Aml *parent_scope, const PCIBus *bus)
- 
-     /* Notify about child bus events in any case */
-     while ((sec = g_queue_pop_head(pcnt_bus_list))) {
--        aml_append(method, aml_name("^S%.02X.PCNT", sec->parent_dev->devfn));
-+        char mimic_nm[5];
-+        get_mimic_pci_name(mimic_nm, sec->parent_dev->devfn);
-+        aml_append(method, aml_name("^%s.PCNT", mimic_nm));
-     }
- 
-     aml_append(parent_scope, method);
-@@ -802,9 +886,11 @@ static void build_append_pcihp_notify_entry(Aml *method, int slot)
+ static void build_append_pcihp_notify_entry(Aml *method, int slot)
  {
      Aml *if_ctx;
      int32_t devfn = PCI_DEVFN(slot, 0);
@@ -211,7 +251,7 @@ index 87162ff2c..d9ce3bbf8 100644
      aml_append(method, if_ctx);
  }
  
-@@ -867,10 +953,12 @@ void build_append_pcihp_slots(Aml *parent_scope, PCIBus *bus)
+@@ -527,10 +609,12 @@ void build_append_pcihp_slots(Aml *parent_scope, PCIBus *bus)
              continue;
          }
  
@@ -226,7 +266,7 @@ index 87162ff2c..d9ce3bbf8 100644
              aml_append(dev, aml_name_decl("_ADR", aml_int(adr)));
          }
  
-@@ -912,7 +1000,11 @@ void build_append_pci_bus_devices(Aml *parent_scope, PCIBus *bus)
+@@ -572,7 +656,11 @@ void build_append_pci_bus_devices(Aml *parent_scope, PCIBus *bus)
          }
  
          /* start to compose PCI device descriptor */
@@ -239,113 +279,29 @@ index 87162ff2c..d9ce3bbf8 100644
          aml_append(dev, aml_name_decl("_ADR", aml_int(adr)));
  
          call_dev_aml_func(DEVICE(bus->devices[devfn]), dev);
-diff --git a/hw/acpi/tpm.c b/hw/acpi/tpm.c
-index e70377598..d7c234cc5 100644
---- a/hw/acpi/tpm.c
-+++ b/hw/acpi/tpm.c
-@@ -39,10 +39,10 @@ void tpm_build_ppi_acpi(TPMIf *tpm, Aml *dev, hwaddr ppi_base)
-      * the PPI code and parameter (PPRQ, PPRM) to the firmware.
-      */
-     aml_append(dev,
--               aml_operation_region("TPP2", AML_SYSTEM_MEMORY,
-+               aml_operation_region("PPI2", AML_SYSTEM_MEMORY,
-                                     aml_int(ppi_base + 0x100),
-                                     0x5A));
--    field = aml_field("TPP2", AML_ANY_ACC, AML_NOLOCK, AML_PRESERVE);
-+    field = aml_field("PPI2", AML_ANY_ACC, AML_NOLOCK, AML_PRESERVE);
-     aml_append(field, aml_named_field("PPIN", 8));
-     aml_append(field, aml_named_field("PPIP", 32));
-     aml_append(field, aml_named_field("PPRP", 32));
-@@ -55,11 +55,11 @@ void tpm_build_ppi_acpi(TPMIf *tpm, Aml *dev, hwaddr ppi_base)
+@@ -598,7 +686,9 @@ static bool build_append_notfication_callback(Aml *parent_scope,
+     GQueue *pcnt_bus_list = g_queue_new();
  
-     aml_append(dev,
-                aml_operation_region(
--                   "TPP3", AML_SYSTEM_MEMORY,
-+                   "PPI3", AML_SYSTEM_MEMORY,
-                    aml_int(ppi_base +
-                            0x15a /* movv, docs/specs/tpm.rst */),
-                            0x1));
--    field = aml_field("TPP3", AML_BYTE_ACC, AML_NOLOCK, AML_PRESERVE);
-+    field = aml_field("PPI3", AML_BYTE_ACC, AML_NOLOCK, AML_PRESERVE);
-     aml_append(field, aml_named_field("MOVV", 8));
-     aml_append(dev, field);
+     QLIST_FOREACH(sec, &bus->child, sibling) {
+-        Aml *br_scope = aml_scope("S%.02X", sec->parent_dev->devfn);
++        char mimic_nm[5];
++        get_mimic_pci_name(mimic_nm, sec->parent_dev->devfn);
++        Aml *br_scope = aml_scope("%s", mimic_nm);
+         if (pci_bus_is_root(sec)) {
+             continue;
+         }
+@@ -637,7 +727,9 @@ static bool build_append_notfication_callback(Aml *parent_scope,
  
-@@ -67,7 +67,7 @@ void tpm_build_ppi_acpi(TPMIf *tpm, Aml *dev, hwaddr ppi_base)
-      * DerefOf in Windows is broken with SYSTEM_MEMORY.  Use a dynamic
-      * operation region inside of a method for getting FUNC[op].
-      */
--    method = aml_method("TPFN", 1, AML_SERIALIZED);
-+    method = aml_method("PPIF", 1, AML_SERIALIZED);
-     {
-         Aml *op = aml_arg(0);
-         ifctx = aml_if(aml_lgreater_equal(op, aml_int(0x100)));
-@@ -164,7 +164,7 @@ void tpm_build_ppi_acpi(TPMIf *tpm, Aml *dev, hwaddr ppi_base)
+     /* Notify about child bus events in any case */
+     while ((sec = g_queue_pop_head(pcnt_bus_list))) {
+-        aml_append(method, aml_name("^S%.02X.PCNT", sec->parent_dev->devfn));
++        char mimic_nm[5];
++        get_mimic_pci_name(mimic_nm, sec->parent_dev->devfn);
++        aml_append(method, aml_name("^%s.PCNT", mimic_nm));
+     }
  
-                 /* get opcode flags */
-                 aml_append(ifctx2,
--                           aml_store(aml_call1("TPFN", op), op_flags));
-+                           aml_store(aml_call1("PPIF", op), op_flags));
- 
-                 /* if func[opcode] & TPM_PPI_FUNC_NOT_IMPLEMENTED */
-                 ifctx3 = aml_if(
-@@ -325,7 +325,7 @@ void tpm_build_ppi_acpi(TPMIf *tpm, Aml *dev, hwaddr ppi_base)
-                                              op));
- 
-                 /* get opcode flags */
--                aml_append(ifctx2, aml_store(aml_call1("TPFN", op),
-+                aml_append(ifctx2, aml_store(aml_call1("PPIF", op),
-                                              op_flags));
-                 /* if func[opcode] & TPM_PPI_FUNC_NOT_IMPLEMENTED */
-                 ifctx3 = aml_if(
-@@ -397,7 +397,7 @@ void tpm_build_ppi_acpi(TPMIf *tpm, Aml *dev, hwaddr ppi_base)
-                                      op));
- 
-                 /* get opcode flags */
--                aml_append(ifctx2, aml_store(aml_call1("TPFN", op),
-+                aml_append(ifctx2, aml_store(aml_call1("PPIF", op),
-                                              op_flags));
-                 /* return confirmation status code */
-                 aml_append(ifctx2,
-diff --git a/hw/audio/intel-hda.c b/hw/audio/intel-hda.c
-index d38151a97..699cd5a3c 100644
---- a/hw/audio/intel-hda.c
-+++ b/hw/audio/intel-hda.c
-@@ -1230,7 +1230,7 @@ static void intel_hda_class_init(ObjectClass *klass, const void *data)
- 
-     k->realize = intel_hda_realize;
-     k->exit = intel_hda_exit;
--    k->vendor_id = PCI_VENDOR_ID_INTEL;
-+    k->vendor_id = PCI_VENDOR_ID_INTEL;
-     k->class_id = PCI_CLASS_MULTIMEDIA_HD_AUDIO;
-     device_class_set_legacy_reset(dc, intel_hda_reset);
-     dc->vmsd = &vmstate_intel_hda;
-@@ -1242,8 +1242,8 @@ static void intel_hda_class_init_ich6(ObjectClass *klass, const void *data)
-     DeviceClass *dc = DEVICE_CLASS(klass);
-     PCIDeviceClass *k = PCI_DEVICE_CLASS(klass);
- 
--    k->device_id = 0x51c8;
--    k->revision = 1;
-+    k->device_id = 0x2668; /* Intel 82801FB/FBM HD Audio (ICH6) */
-+    k->revision = 0;
-     set_bit(DEVICE_CATEGORY_SOUND, dc->categories);
-     dc->desc = "Intel HD Audio Controller (ich6)";
- }
-@@ -1253,8 +1253,8 @@ static void intel_hda_class_init_ich9(ObjectClass *klass, const void *data)
-     DeviceClass *dc = DEVICE_CLASS(klass);
-     PCIDeviceClass *k = PCI_DEVICE_CLASS(klass);
- 
--    k->device_id = 0x51c8;
--    k->revision = 3;
-+    k->device_id = 0x293e; /* Intel 82801IB/IR/IH HD Audio (ICH9) */
-+    k->revision = 0;
-     set_bit(DEVICE_CATEGORY_SOUND, dc->categories);
-     dc->desc = "Intel HD Audio Controller (ich9)";
- }
-diff --git a/hw/i386/acpi-build.c b/hw/i386/acpi-build.c
-index db66c55e5..678a4fbd3 100644
---- a/hw/i386/acpi-build.c
-+++ b/hw/i386/acpi-build.c
-@@ -423,7 +423,7 @@ static void build_hpet_aml(Aml *table)
+     aml_append(parent_scope, method);
+@@ -801,7 +893,7 @@ static void build_hpet_aml(Aml *table)
      aml_append(method, if_ctx);
  
      if_ctx = aml_if(aml_lor(aml_equal(period, zero),
@@ -354,7 +310,7 @@ index db66c55e5..678a4fbd3 100644
      {
          aml_append(if_ctx, aml_return(zero));
      }
-@@ -475,48 +475,13 @@ static Aml *build_vmbus_device_aml(VMBusBridge *vmbus_bridge)
+@@ -853,48 +945,13 @@ static Aml *build_vmbus_device_aml(VMBusBridge *vmbus_bridge)
      return dev;
  }
  
@@ -404,7 +360,7 @@ index db66c55e5..678a4fbd3 100644
  
      dev = aml_device("%s", name);
      aml_append(dev, aml_name_decl("_HID", aml_eisaid("PNP0C0F")));
-@@ -528,7 +493,7 @@ static Aml *build_link_dev(const char *name, uint8_t uid, Aml *reg)
+@@ -906,7 +963,7 @@ static Aml *build_link_dev(const char *name, uint8_t uid, Aml *reg)
      aml_append(dev, aml_name_decl("_PRS", crs));
  
      method = aml_method("_STA", 0, AML_NOTSERIALIZED);
@@ -413,7 +369,7 @@ index db66c55e5..678a4fbd3 100644
      aml_append(dev, method);
  
      method = aml_method("_DIS", 0, AML_NOTSERIALIZED);
-@@ -536,12 +501,12 @@ static Aml *build_link_dev(const char *name, uint8_t uid, Aml *reg)
+@@ -914,12 +971,12 @@ static Aml *build_link_dev(const char *name, uint8_t uid, Aml *reg)
      aml_append(dev, method);
  
      method = aml_method("_CRS", 0, AML_NOTSERIALIZED);
@@ -429,7 +385,7 @@ index db66c55e5..678a4fbd3 100644
      aml_append(dev, method);
  
      return dev;
-@@ -570,9 +535,11 @@ static Aml *build_gsi_link_dev(const char *name, uint8_t uid, uint8_t gsi)
+@@ -948,9 +1005,11 @@ static Aml *build_gsi_link_dev(const char *name, uint8_t uid, uint8_t gsi)
       * _DIS can be no-op because the interrupt cannot be disabled.
       */
      method = aml_method("_DIS", 0, AML_NOTSERIALIZED);
@@ -441,7 +397,7 @@ index db66c55e5..678a4fbd3 100644
      aml_append(dev, method);
  
      return dev;
-@@ -583,28 +550,28 @@ static Aml *build_iqcr_method(bool is_piix4)
+@@ -961,28 +1020,28 @@ static Aml *build_iqcr_method(bool is_piix4)
  {
      Aml *if_ctx;
      uint32_t irqs;
@@ -476,7 +432,7 @@ index db66c55e5..678a4fbd3 100644
      return method;
  }
  
-@@ -612,7 +579,7 @@ static Aml *build_iqcr_method(bool is_piix4)
+@@ -990,7 +1049,7 @@ static Aml *build_iqcr_method(bool is_piix4)
  static Aml *build_irq_status_method(void)
  {
      Aml *if_ctx;
@@ -485,7 +441,7 @@ index db66c55e5..678a4fbd3 100644
  
      if_ctx = aml_if(aml_and(aml_int(0x80), aml_arg(0), NULL));
      aml_append(if_ctx, aml_return(aml_int(0x09)));
-@@ -749,9 +716,9 @@ static void build_q35_pci0_int(Aml *table)
+@@ -1127,9 +1186,9 @@ static void build_q35_pci0_int(Aml *table)
      aml_append(table, method);
  
      aml_append(pci0_scope,
@@ -497,7 +453,7 @@ index db66c55e5..678a4fbd3 100644
  
      method = aml_method("_PRT", 0, AML_NOTSERIALIZED);
      {
-@@ -763,10 +730,10 @@ static void build_q35_pci0_int(Aml *table)
+@@ -1141,10 +1200,10 @@ static void build_q35_pci0_int(Aml *table)
          /* Note: we provide the same info as the PCI routing
             table of the Bochs BIOS */
          if_ctx = aml_if(aml_equal(aml_name("PICF"), aml_int(0)));
@@ -510,7 +466,7 @@ index db66c55e5..678a4fbd3 100644
          aml_append(method, else_ctx);
      }
      aml_append(pci0_scope, method);
-@@ -784,14 +751,14 @@ static void build_q35_pci0_int(Aml *table)
+@@ -1162,14 +1221,14 @@ static void build_q35_pci0_int(Aml *table)
      aml_append(sb_scope, build_link_dev("LNKG", 6, aml_name("PRQG")));
      aml_append(sb_scope, build_link_dev("LNKH", 7, aml_name("PRQH")));
  
@@ -533,7 +489,7 @@ index db66c55e5..678a4fbd3 100644
  
      aml_append(table, sb_scope);
  }
-@@ -802,7 +769,7 @@ static Aml *build_q35_dram_controller(const AcpiMcfgInfo *mcfg)
+@@ -1180,7 +1239,7 @@ static Aml *build_q35_dram_controller(const AcpiMcfgInfo *mcfg)
      Aml *resource_template;
  
      /* DRAM controller */
@@ -542,7 +498,18 @@ index db66c55e5..678a4fbd3 100644
      aml_append(dev, aml_name_decl("_HID", aml_string("PNP0C01")));
  
      resource_template = aml_resource_template();
-@@ -869,7 +836,6 @@ build_dsdt(GArray *table_data, BIOSLinker *linker,
+@@ -1294,8 +1353,8 @@ static Aml *build_q35_osc_method(bool enable_native_pcie_hotplug)
+      * Allow SHPC (PCI bridges can have SHPC controller)
+      * Disable PCIe Native Hot-plug if ACPI PCI Hot-plug is enabled.
+      */
+-    aml_append(if_ctx, aml_and(a_ctrl,
+-        aml_int(0x1E | (enable_native_pcie_hotplug ? 0x1 : 0x0)), a_ctrl));
++    aml_append(if_ctx, aml_and(
++        aml_int(0x1E | (enable_native_pcie_hotplug ? 0x1 : 0x0)), a_ctrl, a_ctrl));
+ 
+     if_ctx2 = aml_if(aml_lnot(aml_equal(aml_arg(1), aml_int(1))));
+     /* Unknown revision */
+@@ -1353,7 +1412,6 @@ build_dsdt(GArray *table_data, BIOSLinker *linker,
      X86MachineState *x86ms = X86_MACHINE(machine);
      AcpiMcfgInfo mcfg;
      bool mcfg_valid = !!acpi_get_mcfg(&mcfg);
@@ -550,7 +517,7 @@ index db66c55e5..678a4fbd3 100644
      int root_bus_limit = 0xFF;
      PCIBus *bus = NULL;
  #ifdef CONFIG_TPM
-@@ -886,7 +852,6 @@ build_dsdt(GArray *table_data, BIOSLinker *linker,
+@@ -1370,7 +1428,6 @@ build_dsdt(GArray *table_data, BIOSLinker *linker,
      acpi_table_begin(&table, table_data);
      dsdt = init_aml_allocator();
  
@@ -558,7 +525,7 @@ index db66c55e5..678a4fbd3 100644
      if (i440fx) {
          sb_scope = aml_scope("_SB");
          aml_append(sb_scope, aml_name_decl("OSYS", aml_int(0x03E8)));
-@@ -935,7 +900,7 @@ build_dsdt(GArray *table_data, BIOSLinker *linker,
+@@ -1419,7 +1476,7 @@ build_dsdt(GArray *table_data, BIOSLinker *linker,
              /* reserve SMI block resources, IO ports 0xB2, 0xB3 */
              dev = aml_device("PCI0.SMI0");
              aml_append(dev, aml_name_decl("_HID", aml_eisaid("PNP0A06")));
@@ -567,7 +534,7 @@ index db66c55e5..678a4fbd3 100644
              crs = aml_resource_template();
              aml_append(crs,
                  aml_io(
-@@ -976,7 +941,11 @@ build_dsdt(GArray *table_data, BIOSLinker *linker,
+@@ -1460,7 +1517,11 @@ build_dsdt(GArray *table_data, BIOSLinker *linker,
  
      scope =  aml_scope("_GPE");
      {
@@ -580,7 +547,7 @@ index db66c55e5..678a4fbd3 100644
          if (machine->nvdimms_state->is_enabled) {
              method = aml_method("_E04", 0, AML_NOTSERIALIZED);
              aml_append(method, aml_notify(aml_name("\\_SB.NVDR"),
-@@ -997,12 +966,6 @@ build_dsdt(GArray *table_data, BIOSLinker *linker,
+@@ -1483,12 +1544,6 @@ build_dsdt(GArray *table_data, BIOSLinker *linker,
                         AML_SYSTEM_IO);
      }
  
@@ -593,7 +560,7 @@ index db66c55e5..678a4fbd3 100644
      crs_range_set_init(&crs_range_set);
      bus = PC_MACHINE(machine)->pcibus;
      if (bus) {
-@@ -1152,9 +1115,9 @@ build_dsdt(GArray *table_data, BIOSLinker *linker,
+@@ -1638,9 +1693,9 @@ build_dsdt(GArray *table_data, BIOSLinker *linker,
      aml_append(scope, aml_name_decl("_CRS", crs));
  
      /* reserve GPE0 block resources */
@@ -605,7 +572,20 @@ index db66c55e5..678a4fbd3 100644
      /* device present, functioning, decoding, not shown in UI */
      aml_append(dev, aml_name_decl("_STA", aml_int(0xB)));
      crs = aml_resource_template();
-@@ -1199,11 +1162,9 @@ build_dsdt(GArray *table_data, BIOSLinker *linker,
+@@ -1659,10 +1714,10 @@ build_dsdt(GArray *table_data, BIOSLinker *linker,
+ 
+     /* reserve PCIHP resources */
+     if (pm->pcihp_io_len && (pm->pcihp_bridge_en || pm->pcihp_root_en)) {
+-        dev = aml_device("PHPR");
++        dev = aml_device("RSRB");
+         aml_append(dev, aml_name_decl("_HID", aml_string("PNP0A06")));
+         aml_append(dev,
+-            aml_name_decl("_UID", aml_string("PCI Hotplug resources")));
++            aml_name_decl("_UID", aml_string("Reserved resources B")));
+         /* device present, functioning, decoding, not shown in UI */
+         aml_append(dev, aml_name_decl("_STA", aml_int(0xB)));
+         crs = aml_resource_template();
+@@ -1696,11 +1751,9 @@ build_dsdt(GArray *table_data, BIOSLinker *linker,
          aml_append(scope, aml_name_decl("_S4", pkg));
      }
  
@@ -618,7 +598,7 @@ index db66c55e5..678a4fbd3 100644
      aml_append(scope, aml_name_decl("_S5", pkg));
      aml_append(dsdt, scope);
  
-@@ -1734,31 +1695,6 @@ build_dmar_q35(GArray *table_data, BIOSLinker *linker, const char *oem_id,
+@@ -2144,31 +2197,6 @@ build_dmar_q35(GArray *table_data, BIOSLinker *linker, const char *oem_id,
      acpi_table_end(linker, &table);
  }
  
@@ -650,20 +630,20 @@ index db66c55e5..678a4fbd3 100644
  
  /*
   *   IVRS table as specified in AMD IOMMU Specification v2.62, Section 5.2
-@@ -2187,8 +2123,6 @@ void acpi_build(AcpiBuildTables *tables, MachineState *machine)
+@@ -2586,8 +2614,6 @@ void acpi_build(AcpiBuildTables *tables, MachineState *machine)
                         x86ms->oem_id, x86ms->oem_table_id, &pcms->cxl_devices_state);
      }
  
 -    acpi_add_table(table_offsets, tables_blob);
 -    build_waet(tables_blob, tables->linker, x86ms->oem_id, x86ms->oem_table_id);
  
-     if (pcms->wdat_enabled == true) {
-         g_assert(pm.tco_io_base);
+     /* Add tables supplied by user (if any) */
+     for (u = acpi_table_first(); u; u = acpi_table_next(u)) {
 diff --git a/hw/i386/fw_cfg.c b/hw/i386/fw_cfg.c
-index 3a165044e..1839d669c 100644
+index 3a61a1c..05fd9b3 100644
 --- a/hw/i386/fw_cfg.c
 +++ b/hw/i386/fw_cfg.c
-@@ -71,13 +71,12 @@ void fw_cfg_build_smbios(PCMachineState *pcms, FWCfgState *fw_cfg,
+@@ -67,13 +67,12 @@ void fw_cfg_build_smbios(PCMachineState *pcms, FWCfgState *fw_cfg,
      unsigned i, array_count;
      MachineState *ms = MACHINE(pcms);
      PCMachineClass *pcmc = PC_MACHINE_GET_CLASS(pcms);
@@ -679,10 +659,10 @@ index 3a165044e..1839d669c 100644
  
      /* tell smbios about cpuid version and features */
 diff --git a/hw/isa/lpc_ich9.c b/hw/isa/lpc_ich9.c
-index edf9783ec..00365e1a8 100644
+index dabd121..c798918 100644
 --- a/hw/isa/lpc_ich9.c
 +++ b/hw/isa/lpc_ich9.c
-@@ -864,7 +864,7 @@ static void build_ich9_isa_aml(AcpiDevAmlIf *adev, Aml *scope)
+@@ -860,7 +860,7 @@ static void build_ich9_isa_aml(AcpiDevAmlIf *adev, Aml *scope)
      aml_append(scope, aml_operation_region("PIRQ", AML_PCI_CONFIG,
                                             aml_int(0x60), 0x0C));
      /* Fields declarion has to happen *after* operation region */
@@ -691,24 +671,11 @@ index edf9783ec..00365e1a8 100644
      aml_append(field, aml_named_field("PRQA", 8));
      aml_append(field, aml_named_field("PRQB", 8));
      aml_append(field, aml_named_field("PRQC", 8));
-diff --git a/include/hw/i386/x86.h b/include/hw/i386/x86.h
-index 71fe6b5e1..755c9d844 100644
---- a/include/hw/i386/x86.h
-+++ b/include/hw/i386/x86.h
-@@ -136,7 +136,7 @@ bool x86_machine_is_acpi_enabled(const X86MachineState *x86ms);
- 
- /* Global System Interrupts */
- 
--#define ACPI_BUILD_PCI_IRQS ((1<<5) | (1<<9) | (1<<10) | (1<<11))
-+#define ACPI_BUILD_PCI_IRQS ((1<<5) | (1<<9) | (1<<10) | (1<<11))
- 
- typedef struct GSIState {
-     qemu_irq i8259_irq[ISA_NUM_IRQS];
 diff --git a/include/hw/pci/pci.h b/include/hw/pci/pci.h
-index f2448e941..98f55cce1 100644
+index c0717e3..52cbb22 100644
 --- a/include/hw/pci/pci.h
 +++ b/include/hw/pci/pci.h
-@@ -100,21 +100,21 @@ extern bool pci_available;
+@@ -96,21 +96,21 @@ extern bool pci_available;
   */
  #define PCI_DEVICE_ID_VIRTIO_10_BASE     0x1040
  
