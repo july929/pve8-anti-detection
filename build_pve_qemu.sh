@@ -13,8 +13,40 @@ cp ../sedPatch-pve-qemu-kvm-anti-dection-intel.sh qemu/
 cd qemu
 chmod +x sedPatch-pve-qemu-kvm-anti-dection-intel.sh
 bash sedPatch-pve-qemu-kvm-anti-dection-intel.sh
+#patch -p1 < ../../qemu-acpi-pci-hardening-intel.patch || {
+#    exit 1
+#}
 cp ../../smbios.h include/hw/firmware/smbios.h
 cp ../../smbios.c hw/smbios/smbios.c
+# === 集成 RTL8125 2.5GbE 网卡模拟 ===
+if [ ! -f "../../rtl8125.c" ]; then
+    exit 1
+fi
+cp ../../rtl8125.c hw/net/rtl8125.c
+[ ! -f include/hw/core/qdev-properties.h ] && \
+    sed -i 's|#include "hw/core/qdev-properties.h"|#include "hw/qdev-properties.h"|' hw/net/rtl8125.c
+[ ! -f include/hw/pci/pci_device.h ] && \
+    sed -i 's|#include "hw/pci/pci_device.h"|#include "hw/pci/pci.h"|' hw/net/rtl8125.c
+
+MESON_SS=$(grep -oE '(system_ss|softmmu_ss)' hw/net/meson.build | head -1)
+[ -z "$MESON_SS" ] && MESON_SS=system_ss
+
+if ! grep -q "rtl8125.c" hw/net/meson.build; then
+    sed -i "/rtl8139\.c')/a ${MESON_SS}.add(when: 'CONFIG_RTL8125_PCI_EXPRESS', if_true: files('rtl8125.c'))" hw/net/meson.build
+    echo "  meson.build: 已插入 ${MESON_SS}.add(...rtl8125.c...)"
+fi
+
+if ! grep -q "config RTL8125_PCI_EXPRESS" hw/net/Kconfig; then
+    cat >> hw/net/Kconfig <<'KCONFIG_EOF'
+
+config RTL8125_PCI_EXPRESS
+    bool
+    default y if PCI_DEVICES || PCIE_DEVICES
+    depends on PCI_EXPRESS && MSI_NONBROKEN
+KCONFIG_EOF
+fi
+git add -N hw/net/rtl8125.c
+git diff --submodule=diff > qemu-autoGenPatch.patch
 git diff > qemu-autoGenPatch.patch
 cp qemu-autoGenPatch.patch ../
 cd ..
